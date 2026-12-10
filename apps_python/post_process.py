@@ -31,6 +31,7 @@
 import cv2
 import numpy as np
 import copy
+import os
 import sys
 import debug
 import utils
@@ -583,8 +584,13 @@ class PanTiltServoController:
         deadzone_exit=0.05,  # Error that wakes a settled axis again
         lead=0.0,            # Velocity feed forward horizon, s (0 = off)
         lead_max_speed=40.0,  # Target speed above this is not trusted, deg/s
+        calib_file=None,     # JSON with the zero point offsets, see calibrate()
     ):
         self.backend = backend
+        # Zero point: degrees added to every angle before it becomes a pulse,
+        # so angle 0 is wherever the operator pressed calibrate.
+        self.calib_file = calib_file
+        self.pan_offset, self.tilt_offset = self._load_calib()
         self.pwm_device = pwm_device
         self.pan_pwm_channel = pan_pwm_channel
         self.tilt_pwm_channel = tilt_pwm_channel
@@ -731,7 +737,7 @@ class PanTiltServoController:
     def _send(self, pan_angle, tilt_angle):
         """Write both angles, touching a line only if its pulse changed."""
         moved = False
-        pan_pw = self._angle_to_pw(pan_angle)
+        pan_pw = self._angle_to_pw(pan_angle + self.pan_offset)
         if pan_pw != self.pan_pw:
             try:
                 self.pan_out.write(pan_pw)
@@ -739,7 +745,7 @@ class PanTiltServoController:
                 self.pulsing = moved = True
             except Exception:
                 pass
-        tilt_pw = self._angle_to_pw(tilt_angle)
+        tilt_pw = self._angle_to_pw(tilt_angle + self.tilt_offset)
         if tilt_pw != self.tilt_pw:
             try:
                 self.tilt_out.write(tilt_pw)
@@ -921,6 +927,59 @@ class PanTiltServoController:
             self._last_update = time.time()
         if self.enabled and 0 < self.release_after < time.time() - self.last_move_time:
             self.idle()
+
+    def _load_calib(self):
+        import json
+
+        if not self.calib_file:
+            return 0.0, 0.0
+        try:
+            with open(self.calib_file) as f:
+                d = json.load(f)
+            pan, tilt = float(d.get("pan", 0.0)), float(d.get("tilt", 0.0))
+            print("[INFO] Servo zero point: pan %+.1f, tilt %+.1f deg (%s)"
+                  % (pan, tilt, self.calib_file))
+            return pan, tilt
+        except FileNotFoundError:
+            return 0.0, 0.0
+        except Exception as exc:
+            print("[WARNING] Servo calibration %s ignored: %s" % (self.calib_file, exc))
+            return 0.0, 0.0
+
+    def _save_calib(self):
+        import json
+        import os
+
+        if not self.calib_file:
+            return
+        try:
+            tmp = self.calib_file + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump({"pan": round(self.pan_offset, 2),
+                           "tilt": round(self.tilt_offset, 2)}, f)
+            os.replace(tmp, self.calib_file)
+        except Exception as exc:
+            print("[WARNING] Servo calibration not saved: %s" % exc)
+
+    def calibrate(self, reset=False):
+        """
+        Make the current position the zero point (reset=True: back to the
+        factory 1500 us centre). The rig does not move: the offset takes
+        over what the angle held, and the angle becomes 0, so tracking
+        limits and the search sweep are measured from here from now on.
+        """
+        if reset:
+            self.pan_angle += self.pan_offset
+            self.tilt_angle += self.tilt_offset
+            self.pan_offset = self.tilt_offset = 0.0
+        else:
+            self.pan_offset += self.pan_angle
+            self.tilt_offset += self.tilt_angle
+            self.pan_angle = self.tilt_angle = 0.0
+        self.recoil_steps = []
+        self.reset_filters()
+        self._save_calib()
+        return self.pan_offset, self.tilt_offset
 
     def idle(self):
         """Silence pulses to stop buzzing. Keeps current angle."""
@@ -1443,7 +1502,10 @@ class PostProcessTracking(PostProcess):
             try:
                 from web_view import WebView
 
-                self.web_view = WebView(port=web_port, controls=self.controls)
+                self.web_view = WebView(
+                    port=web_port, controls=self.controls,
+                    width=int(getattr(self.model, "web_view_width", 1280)),
+                    quality=int(getattr(self.model, "web_view_quality", 85)))
             except Exception as exc:
                 print("[WARNING] Web view disabled: %s" % exc)
 
@@ -1515,6 +1577,14 @@ class PostProcessTracking(PostProcess):
                 float(a) for a in getattr(m, "servo_search_pan", (-60.0, 60.0))
             ),
             search_tilt=float(getattr(m, "servo_search_tilt", 0.0)),
+            pan_range=tuple(
+                float(a) for a in getattr(m, "servo_pan_range", (-90.0, 90.0))
+            ),
+            tilt_range=tuple(
+                float(a) for a in getattr(m, "servo_tilt_range", (-50.0, 50.0))
+            ),
+            calib_file=str(getattr(m, "servo_calib_file", "")) or os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "..", "servo_calib.json"),
         )
 
     def get_track_class_names(self):
@@ -2254,6 +2324,14 @@ class PostProcessTracking(PostProcess):
         """
         if not self.servo_controller or not self.servo_controller.enabled:
             return
+
+        # Calibrate from the browser: the current position becomes zero.
+        req = self.controls.take_calibrate()
+        if req is not None:
+            pan_off, tilt_off = self.servo_controller.calibrate(reset=(req == "reset"))
+            print("[f:%d] ! servo %s, offset pan %+.1f tilt %+.1f"
+                  % (self.frame_count, "zero reset" if req == "reset" else "calibrated",
+                     pan_off, tilt_off), flush=True)
 
         # Servo stop from the panel or the browser: no pulses at all until
         # it is released, whatever the mode.

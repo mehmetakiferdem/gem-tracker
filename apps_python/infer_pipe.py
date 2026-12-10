@@ -129,6 +129,20 @@ class InferPipe:
         else:
             self._pipeline_serial()
 
+    def _rotate_tensor(self, input_img):
+        """Turn the model input by 180 degrees (before letterbox padding)."""
+        if not self.sub_flow.input.rotate_180:
+            return input_img
+        if self.sub_flow.model.data_layout == "NCHW":
+            return np.ascontiguousarray(input_img[:, :, ::-1, ::-1])
+        return np.ascontiguousarray(input_img[:, ::-1, ::-1, :])
+
+    def _rotate_frame(self, frame):
+        """Turn the drawn frame by 180 degrees."""
+        if not self.sub_flow.input.rotate_180:
+            return frame
+        return np.ascontiguousarray(frame[::-1, ::-1])
+
     def _pull(self):
         """
         Next (tensor, frame) pair, letterboxed tensor in a buffer of its own
@@ -144,6 +158,7 @@ class InferPipe:
         )
         if input_img is None:
             return None
+        input_img = self._rotate_tensor(input_img)
         if self.letterbox:
             w, h = self.letterbox
             buf = self.pad_buffer.copy()
@@ -157,7 +172,7 @@ class InferPipe:
         frame = self.gst_pipe.pull_frame(self.gst_sen_inp, self.sub_flow.input.loop)
         if frame is None:
             return None
-        return input_img, frame
+        return input_img, self._rotate_frame(frame)
 
     def _pipeline_parallel(self, run_times):
         """
@@ -255,6 +270,7 @@ class InferPipe:
             )
             if type(input_img) == type(None):
                 break
+            input_img = self._rotate_tensor(input_img)
 
             if self.letterbox:
                 w, h = self.letterbox
@@ -280,6 +296,7 @@ class InferPipe:
             frame = self.gst_pipe.pull_frame(self.gst_sen_inp, self.sub_flow.input.loop)
             if type(frame) == type(None):
                 break
+            frame = self._rotate_frame(frame)
             out_frame = self.post_proc(frame, result)
             self.gst_pipe.push_frame(out_frame, self.gst_post_out)
             # Increment frame count

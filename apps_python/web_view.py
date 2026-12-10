@@ -118,6 +118,8 @@ class WebView:
             c.set_servo(bool(data["on"]))
         elif path == "/api/move":
             c.set_move(float(data.get("right", 0)), float(data.get("up", 0)))
+        elif path == "/api/calibrate":
+            c.request_calibrate(bool(data.get("reset", False)))
         elif path == "/api/tap":
             x, y = float(data["x"]), float(data["y"])
             if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):

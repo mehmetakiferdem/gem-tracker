@@ -35,6 +35,10 @@ class Input:
             self.format = input_config["format"]
         else:
             self.format = "auto"
+        # Camera mounted upside down: turn the frame and the model input by
+        # 180 degrees in software. Flipping on the IMX219 itself changes the
+        # Bayer order, and the ISP keeps decoding RGGB, so colours go purple.
+        self.rotate_180 = bool(input_config.get("rotate_180", False))
         if "drop" in input_config:
             self.drop = input_config["drop"]
         else:

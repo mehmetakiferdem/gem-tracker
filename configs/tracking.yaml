@@ -31,6 +31,7 @@ inputs:
     input0:
         source: /dev/video-imx219-cam0
         format: rggb
+        rotate_180: True            # camera mounted upside down (software turn, keeps colours)
         width: 1920
         height: 1080
         framerate: 30
@@ -146,6 +147,8 @@ models:
         #   http://<wlan0 address>:8080/  over Wi-Fi
         # 0 turns it off. Costs nothing while no browser is open.
         web_view_port: 8080
+        web_view_width: 1280        # browser picture width (was 640, blurry next to HDMI)
+        web_view_quality: 85        # JPEG quality, 1-100
 
         # Local panel. "" turns it off. The Waveshare 5" DSI LCD here is the
         # 800x480 Raspberry Pi compatible one (overlay
@@ -184,7 +187,7 @@ models:
         # Direction. dx > 0 (target right) lowers the pan angle, dy > 0
         # (target below) lowers the tilt angle. If an axis runs AWAY from the
         # target, flip its invert flag.
-        servo_pan_invert: False    # 2026-09-24: True ran away on channel 0 in both directions; False converged
+        servo_pan_invert: False    # 2026-12-10 re-measured with working servos: True turned the view left on "right"
         servo_tilt_invert: True    # 2026-09-24 measured: +1 deg on channel 1 moves the picture up
 
         # Aim point inside the box, fraction of its height from the top.
@@ -236,6 +239,9 @@ models:
         servo_search_step: 10        # degrees per hop (FOV is ~40)
         servo_search_dwell: 0.8      # seconds still after each hop
         servo_search_pan: [-60, 60]  # degrees
+        # Kept off the end stops: on 2026-12-10 the pan servo stuck after the
+        # loop had driven it against -90/+90 again and again.
+        servo_pan_range: [-60, 60]
         servo_search_tilt: 0         # degrees, raise it if the camera looks too low
 
 outputs:

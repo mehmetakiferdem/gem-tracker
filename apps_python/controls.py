@@ -31,6 +31,7 @@ class Controls:
         self._move_expires = True
         self._fire = False
         self._tap = None
+        self._calibrate = None
         self._servo_on = True
         # Published by the tracker every frame for the front ends to show.
         self._status = {}
@@ -80,6 +81,11 @@ class Controls:
         with self._lock:
             self._tap = point
 
+    def request_calibrate(self, reset=False):
+        """Current servo position becomes the zero point ("reset": undo)."""
+        with self._lock:
+            self._calibrate = "reset" if reset else "zero"
+
     # --------------------------------------------------------------- tracker
 
     @property
@@ -108,6 +114,11 @@ class Controls:
         with self._lock:
             fire, self._fire = self._fire, False
             return fire
+
+    def take_calibrate(self):
+        with self._lock:
+            req, self._calibrate = self._calibrate, None
+            return req
 
     def take_tap(self):
         with self._lock:
