@@ -240,6 +240,7 @@ dependencies, the overlays and starting at boot. It asks for your password if
 you are not root. Running it again is safe; it skips what is already there.
 
 ```bash
+sudo apt update
 sudo apt install -y git
 git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
 cd t3-gem-o1-tracker

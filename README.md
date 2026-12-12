@@ -240,6 +240,7 @@ Root değilseniz şifrenizi sorar. Tekrar çalıştırmak güvenlidir, kurulu ol
 atlar.
 
 ```bash
+sudo apt update
 sudo apt install -y git
 git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
 cd t3-gem-o1-tracker
