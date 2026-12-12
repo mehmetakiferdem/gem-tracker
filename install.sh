@@ -55,14 +55,40 @@ ok "Depo: $APP_DIR"
 
 # ---------------------------------------------------------------- 1. Edge AI paketi
 info "Edge AI paketi (t3-gem-o1-edgeai)"
-if dpkg -s t3-gem-o1-edgeai >/dev/null 2>&1; then
-    ok "Zaten kurulu"
-else
-    apt-get update -qq || die "apt-get update başarısız; internet bağlantısını kontrol edin"
-    DEBIAN_FRONTEND=noninteractive apt-get install -y t3-gem-o1-edgeai \
-        || die "t3-gem-o1-edgeai kurulamadı; kartın T3 Gemstone apt deposunu gördüğünden emin olun"
-    ok "Kuruldu"
-fi
+# dpkg -s also succeeds for a half-configured package: the postinst step pip
+# installs the TIDL wheels from the internet, and a network drop there leaves
+# the package unpacked but its Python runtime missing. Check the real state.
+edgeai_state() { dpkg-query -W -f='${Status}' t3-gem-o1-edgeai 2>/dev/null || true; }
+# Finish a half-done configuration; the postinst needs the internet, so retry.
+edgeai_configure() {
+    local i
+    for i in 1 2 3; do
+        DEBIAN_FRONTEND=noninteractive dpkg --configure -a && return 0
+        warn "Paket yapılandırması başarısız (deneme $i/3); internet bekleniyor"
+        sleep 10
+    done
+    return 1
+}
+case "$(edgeai_state)" in
+    "install ok installed")
+        ok "Zaten kurulu"
+        ;;
+    "")
+        apt-get update -qq || die "apt-get update başarısız; internet bağlantısını kontrol edin"
+        if ! DEBIAN_FRONTEND=noninteractive apt-get install -y t3-gem-o1-edgeai; then
+            [ -n "$(edgeai_state)" ] \
+                || die "t3-gem-o1-edgeai kurulamadı; kartın T3 Gemstone apt deposunu gördüğünden emin olun"
+            edgeai_configure || die "t3-gem-o1-edgeai yapılandırılamadı; internet bağlantısını kontrol edip betiği tekrar çalıştırın"
+        fi
+        ok "Kuruldu"
+        ;;
+    *)
+        warn "Paket yarım kurulu ($(edgeai_state)); kurulum tamamlanıyor"
+        edgeai_configure || die "t3-gem-o1-edgeai yapılandırılamadı; internet bağlantısını kontrol edip betiği tekrar çalıştırın"
+        ok "Kurulum tamamlandı"
+        ;;
+esac
+[ "$(edgeai_state)" = "install ok installed" ] || die "t3-gem-o1-edgeai düzgün kurulamadı: $(edgeai_state)"
 [ -f /opt/t3-edgeai-env ] || die "/opt/t3-edgeai-env yok; Edge AI paketi eksik kurulmuş"
 
 # ---------------------------------------------------------------- 2. Python paketleri
@@ -98,18 +124,33 @@ WANT="k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo k3
 [ "$PANEL" -eq 1 ] && WANT="$WANT k3-am67a-t3-gem-o1-dsi-rpi-7inch-panel.dtbo"
 grep -q '^overlays=' "$UENV" || echo "overlays=" >> "$UENV"
 CURRENT="$(grep -m1 '^overlays=' "$UENV" | cut -d= -f2-)"
+# Overlays that claim the servo PWM block (EPWM1) or its pins (GPIO6, GPIO13)
+# for something else, e.g. the image's own pwm-epwm1-gpio13: two overlays
+# muxing the same pins leave the servo outputs in an undefined state.
+KEEP=""
+DROP=""
+for o in $CURRENT; do
+    case " $WANT " in *" $o "*) KEEP="$KEEP $o"; continue ;; esac
+    case "$o" in
+        *-epwm1-*|*-gpio6-*|*-gpio6.dtbo|*-gpio13-*|*-gpio13.dtbo) DROP="$DROP $o" ;;
+        *) KEEP="$KEEP $o" ;;
+    esac
+done
 ADD=""
 for o in $WANT; do
-    case " $CURRENT " in
+    case " $KEEP " in
         *" $o "*) ;;
         *) ADD="$ADD $o" ;;
     esac
 done
-if [ -n "$ADD" ]; then
-    cp "$UENV" "$UENV.bak-$(date +%Y%m%d-%H%M%S)"
-    NEW="$(echo "$CURRENT$ADD" | sed 's/^ *//')"
+if [ -n "$ADD$DROP" ]; then
+    BAK="$UENV.bak-$(date +%Y%m%d-%H%M%S)"
+    cp "$UENV" "$BAK"
+    NEW="$(echo "$KEEP$ADD" | sed 's/^ *//')"
     sed -i "0,/^overlays=.*/s##overlays=$NEW#" "$UENV"
-    ok "Eklendi:$ADD (yedek: $UENV.bak-*)"
+    [ -n "$ADD" ] && ok "Eklendi:$ADD"
+    [ -n "$DROP" ] && warn "Servo pinleriyle çakıştığı için çıkarıldı:$DROP"
+    ok "Yedek: $BAK"
     REBOOT_NEEDED=1
 else
     ok "Gerekli overlay'ler zaten var"
