@@ -8,8 +8,8 @@ After=systemd-udevd.service systemd-modules-load.service network.target
 [Service]
 Type=simple
 User=root
-ExecStart=/bin/bash /home/gemstone/object-tracker-o1/start_tracking.sh
-WorkingDirectory=/home/gemstone/object-tracker-o1
+ExecStart=/bin/bash /home/gemstone/t3-gem-o1-tracker/start_tracking.sh
+WorkingDirectory=/home/gemstone/t3-gem-o1-tracker
 Restart=always
 RestartSec=5
 # Stop it the way Ctrl+C does. On the default SIGTERM Python dies without

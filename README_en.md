@@ -11,7 +11,7 @@
 Hardware accelerated object detection, persistent-identity tracking and position
 output on the T3 Gemstone O1.
 
- [![T3 Foundation](./docs/t3-foundation.svg)](https://www.t3vakfi.org/en) [![Documentation](https://img.shields.io/badge/Documentation-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/en/introduction) [![Board](https://img.shields.io/badge/Board-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/en/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.10-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Detection](https://img.shields.io/badge/Detection-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performance](https://img.shields.io/badge/Performance-29_FPS_·_20_ms-2b8a3e?style=flat)](#performance) [![Tracking](https://img.shields.io/badge/Tracking-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![License](https://img.shields.io/badge/License-see_NOTICE-868e96?style=flat)](NOTICE)
+ [![T3 Foundation](./docs/t3-foundation.svg)](https://www.t3vakfi.org/en) [![Documentation](https://img.shields.io/badge/Documentation-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/en/introduction) [![Board](https://img.shields.io/badge/Board-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/en/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Detection](https://img.shields.io/badge/Detection-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performance](https://img.shields.io/badge/Performance-29_FPS_·_20_ms-2b8a3e?style=flat)](#performance) [![Tracking](https://img.shields.io/badge/Tracking-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![License](https://img.shields.io/badge/License-see_NOTICE-868e96?style=flat)](NOTICE)
 
 [Türkçe](README.md) · **English**
 
@@ -209,9 +209,11 @@ overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo
 | Requirement | Note |
 |---|---|
 | T3 Gemstone O1 | May work on other TI boards, only verified on this one. |
+| Ubuntu 24.04 image | The Python 3.12 build of `t3-gem-o1-edgeai` is published for this image. |
+| Internet access | Setup uses `apt` and `pip`. Connect the board over Wi-Fi or Ethernet. |
 | Camera | Must be reachable by the board. |
 | `t3-gem-o1-edgeai` package | Installed separately, not part of the board image |
-| Norfair library | The only extra dependency: `pip3 install norfair` |
+| Norfair library | Installed in step 2 |
 
 ### 1. Install the Edge AI Package
 
@@ -223,7 +225,35 @@ sudo apt update
 sudo apt install t3-gem-o1-edgeai
 ```
 
-### 2. Enable the C7x Overlay
+### 2. Install the Repository and Dependencies
+
+The service and the start script look for the repository in
+`/home/gemstone/t3-gem-o1-tracker`. Clone it there.
+
+```bash
+sudo apt install git
+cd /home/gemstone
+git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
+```
+
+The app runs as root, so its Python packages are installed system-wide.
+Ubuntu 24.04 blocks that by default (PEP 668), hence
+`--break-system-packages`. Norfair pulls in Pillow and SciPy by itself.
+
+```bash
+sudo pip3 install --break-system-packages norfair==2.3.0
+```
+
+Optionally give the app a separate, lightweight OpenCV. The system OpenCV links
+355 libraries and adds about 9 s to a cold start; this copy loads in about 1 s.
+`start_tracking.sh` uses the folder if it exists and falls back to the system
+one otherwise.
+
+```bash
+sudo pip3 install --break-system-packages --no-deps --target /opt/tracker-pylibs opencv-contrib-python-headless==4.10.0.84
+```
+
+### 3. Enable the C7x Overlay
 
 The accelerators are brought up by a device tree overlay. Append
 `k3-am67a-t3-gem-o1-edgeai-apps.dtbo` to the **end** of the `overlays=` line in
@@ -246,7 +276,7 @@ sudo reboot
 > `bad phdr`. Full instructions:
 > [T3 Gemstone Edge AI documentation](https://docs.t3gemstone.org/en/boards/o1/ai/installation).
 
-### 3. Prepare the Camera
+### 4. Prepare the Camera
 
 Camera nodes are renumbered on every boot, so `setup_cameras.sh` must be run
 **once after each reboot**. It configures the CSI receiver and binds the IMX219
@@ -262,10 +292,10 @@ bash /opt/edgeai-gst-apps/scripts/setup_cameras.sh
 The script prints the camera it found and the node it assigned. If the IMX219
 does not appear, check the ribbon cable before starting the app.
 
-### 4. Run the App
+### 5. Run the App
 
 ```bash
-cd /home/gemstone/t3-gemstone-o1-object-tracker/apps_python
+cd /home/gemstone/t3-gem-o1-tracker/apps_python
 ./app_edgeai.py ../configs/tracking.yaml -n
 ```
 
@@ -293,7 +323,7 @@ clip and keep the input at 1920×1080.
 > process with `kill -9` leaves TIOVX resources held; the next start hangs at
 > `MEM: Init` and only a reboot clears it.
 
-### 5. View the Stream
+### 6. View the Stream
 
 ```bash
 gst-launch-1.0 udpsrc port=5000 \
@@ -302,12 +332,13 @@ gst-launch-1.0 udpsrc port=5000 \
   ! autovideosink sync=false
 ```
 
-### 6. Start It at Boot
+### 7. Start It at Boot
 
 With this the tracking starts on its own when the board is powered, with no
 password prompt.
 
 ```bash
+cd /home/gemstone/t3-gem-o1-tracker
 sudo cp systemd/object-tracker.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now object-tracker
@@ -318,7 +349,7 @@ sudo cp systemd/getty-tty1-autologin.conf /etc/systemd/system/getty@tty1.service
 ```
 
 The service runs `start_tracking.sh`, which loads the environment, calls
-`setup_cameras.sh` itself and starts the app, so step 3 need not be repeated by
+`setup_cameras.sh` itself and starts the app, so step 4 need not be repeated by
 hand after every boot.
 
 **Without a camera** the boot goes on as usual. `apps_python/camera_wait.py`

@@ -9,7 +9,7 @@ source /opt/t3-edgeai-env
 export PYTHONPATH=/opt/tracker-pylibs${PYTHONPATH:+:$PYTHONPATH}
 
 # Kamera takılı değilse ekranda uyarı göster, takılınca devam et
-python3 /home/gemstone/object-tracker-o1/apps_python/camera_wait.py
+python3 /home/gemstone/t3-gem-o1-tracker/apps_python/camera_wait.py
 
 # Kamerayı tanıt
 bash /opt/edgeai-gst-apps/scripts/setup_cameras.sh
@@ -19,7 +19,7 @@ if [ ! -e /dev/video-imx219-cam0 ]; then
 fi
 
 # Uygulamayı başlat
-cd /home/gemstone/object-tracker-o1/apps_python
+cd /home/gemstone/t3-gem-o1-tracker/apps_python
 # exec: python becomes the service main process and gets the stop signal
 # (SIGINT, see the unit) itself, so it always runs APP: Deinit.
 exec ./app_edgeai.py ../configs/tracking.yaml -n
