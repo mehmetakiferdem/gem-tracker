@@ -10,6 +10,9 @@ Type=simple
 User=root
 ExecStart=/bin/bash /home/gemstone/t3-gem-o1-tracker/start_tracking.sh
 WorkingDirectory=/home/gemstone/t3-gem-o1-tracker
+# Without a terminal Python buffers stdout in 8 KB blocks, so the
+# coordinate lines reached journalctl -f only in bursts, minutes late.
+Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=5
 # Stop it the way Ctrl+C does. On the default SIGTERM Python dies without
