@@ -45,10 +45,10 @@ die()  { echo -e "\033[1;31m  ✗ $*\033[0m"; exit 1; }
 # ---------------------------------------------------------------- 0. Ön kontrol
 info "Sistem denetleniyor"
 . /etc/os-release
-if [ "${VERSION_ID:-}" != "24.04" ]; then
-    warn "Ubuntu ${VERSION_ID:-?} bulundu; yalnızca 24.04 üzerinde doğrulandı"
+if [ "${VERSION_ID:-}" != "24.04" ] && [ "${VERSION_ID:-}" != "22.04" ]; then
+    warn "Ubuntu ${VERSION_ID:-?} bulundu; yalnızca 22.04 ve 24.04 üzerinde doğrulandı"
 else
-    ok "Ubuntu 24.04"
+    ok "Ubuntu ${VERSION_ID}"
 fi
 [ -f "$APP_DIR/apps_python/app_edgeai.py" ] || die "Betik depo klasöründe değil: $APP_DIR"
 ok "Depo: $APP_DIR"
@@ -67,17 +67,24 @@ fi
 
 # ---------------------------------------------------------------- 2. Python paketleri
 info "Python paketleri"
+# Ubuntu 24.04'teki pip sistem geneline kurulumu engeller (PEP 668) ve bu
+# bayrakları ister; 22.04'teki pip 22.0 ise bunları hiç tanımaz.
+command -v pip3 >/dev/null || { apt-get install -y python3-pip || die "pip3 kurulamadı"; }
+PIP_FLAGS=()
+PIP_HELP="$(pip3 install --help 2>/dev/null || true)"
+case "$PIP_HELP" in *--break-system-packages*) PIP_FLAGS+=(--break-system-packages) ;; esac
+case "$PIP_HELP" in *--root-user-action*) PIP_FLAGS+=(--root-user-action=ignore) ;; esac
 if python3 -c 'import norfair' 2>/dev/null; then
     ok "norfair zaten kurulu"
 else
-    pip3 install --break-system-packages --root-user-action=ignore norfair==2.3.0
+    pip3 install "${PIP_FLAGS[@]}" norfair==2.3.0
     ok "norfair kuruldu"
 fi
 if [ "$OPENCV" -eq 1 ]; then
     if [ -d /opt/tracker-pylibs/cv2 ]; then
         ok "Headless OpenCV zaten kurulu (/opt/tracker-pylibs)"
     else
-        pip3 install --break-system-packages --root-user-action=ignore --no-deps \
+        pip3 install "${PIP_FLAGS[@]}" --no-deps \
             --target /opt/tracker-pylibs opencv-contrib-python-headless==4.10.0.84
         ok "Headless OpenCV kuruldu (/opt/tracker-pylibs)"
     fi

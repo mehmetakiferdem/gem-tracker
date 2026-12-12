@@ -11,7 +11,7 @@
 Hardware accelerated object detection, persistent-identity tracking and position
 output on the T3 Gemstone O1.
 
- [![T3 Foundation](./docs/t3-foundation.svg)](https://www.t3vakfi.org/en) [![Documentation](https://img.shields.io/badge/Documentation-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/en/introduction) [![Board](https://img.shields.io/badge/Board-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/en/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Detection](https://img.shields.io/badge/Detection-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performance](https://img.shields.io/badge/Performance-29_FPS_·_20_ms-2b8a3e?style=flat)](#performance) [![Tracking](https://img.shields.io/badge/Tracking-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![License](https://img.shields.io/badge/License-see_NOTICE-868e96?style=flat)](NOTICE)
+ [![T3 Foundation](./docs/t3-foundation.svg)](https://www.t3vakfi.org/en) [![Documentation](https://img.shields.io/badge/Documentation-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/en/introduction) [![Board](https://img.shields.io/badge/Board-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/en/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.10_·_3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Detection](https://img.shields.io/badge/Detection-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performance](https://img.shields.io/badge/Performance-29_FPS_·_20_ms-2b8a3e?style=flat)](#performance) [![Tracking](https://img.shields.io/badge/Tracking-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![License](https://img.shields.io/badge/License-see_NOTICE-868e96?style=flat)](NOTICE)
 
 [Türkçe](README.md) · **English**
 
@@ -209,7 +209,7 @@ overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo
 | Requirement | Note |
 |---|---|
 | T3 Gemstone O1 | May work on other TI boards, only verified on this one. |
-| Ubuntu 24.04 image | The Python 3.12 build of `t3-gem-o1-edgeai` is published for this image. |
+| Ubuntu 22.04 or 24.04 image | `t3-gem-o1-edgeai` is published for both (Python 3.10 / 3.12). |
 | Internet access | Setup uses `apt` and `pip`. Connect the board over Wi-Fi or Ethernet. |
 | Camera | Must be reachable by the board. |
 | `t3-gem-o1-edgeai` package | Installed separately, not part of the board image |
@@ -261,7 +261,8 @@ git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
 
 The app runs as root, so its Python packages are installed system-wide.
 Ubuntu 24.04 blocks that by default (PEP 668), hence
-`--break-system-packages`. Norfair pulls in Pillow and SciPy by itself.
+`--break-system-packages`. The pip on Ubuntu 22.04 does not know the flag;
+drop it from the commands below there. Norfair pulls in Pillow and SciPy by itself.
 
 ```bash
 sudo pip3 install --break-system-packages norfair==2.3.0

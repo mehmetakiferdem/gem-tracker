@@ -11,7 +11,7 @@
 T3 Gemstone O1 üzerinde donanım hızlandırmalı nesne tespiti, kalıcı kimlikli
 takip ve konum çıktısı.
 
- [![T3 Vakfı](./docs/t3-foundation.svg)](https://www.t3vakfi.org/tr) [![Dokümantasyon](https://img.shields.io/badge/Dokümantasyon-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/tr/introduction) [![Kart](https://img.shields.io/badge/Kart-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/tr/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Tespit](https://img.shields.io/badge/Tespit-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performans](https://img.shields.io/badge/Performans-29_FPS_·_20_ms-2b8a3e?style=flat)](#performans) [![Takip](https://img.shields.io/badge/Takip-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![Lisans](https://img.shields.io/badge/Lisans-NOTICE_dosyasına_bakın-868e96?style=flat)](NOTICE)
+ [![T3 Vakfı](./docs/t3-foundation.svg)](https://www.t3vakfi.org/tr) [![Dokümantasyon](https://img.shields.io/badge/Dokümantasyon-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/tr/introduction) [![Kart](https://img.shields.io/badge/Kart-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/tr/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.10_·_3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Tespit](https://img.shields.io/badge/Tespit-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performans](https://img.shields.io/badge/Performans-29_FPS_·_20_ms-2b8a3e?style=flat)](#performans) [![Takip](https://img.shields.io/badge/Takip-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![Lisans](https://img.shields.io/badge/Lisans-NOTICE_dosyasına_bakın-868e96?style=flat)](NOTICE)
 
 **Türkçe** · [English](README_en.md)
 
@@ -210,7 +210,7 @@ overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo
 | Gereksinim | Not |
 |---|---|
 | T3 Gemstone O1 | Başka TI kartlarında da çalışabilir, yalnızca bu kartta doğrulandı. |
-| Ubuntu 24.04 imajı | `t3-gem-o1-edgeai` paketinin Python 3.12 sürümü bu imaj için yayımlanır. |
+| Ubuntu 22.04 ya da 24.04 imajı | `t3-gem-o1-edgeai` paketi ikisi için de yayımlanır (Python 3.10 / 3.12). |
 | İnternet bağlantısı | Kurulum `apt` ve `pip` kullanır. Kartı Wi-Fi ya da Ethernet ile bağlayın. |
 | Kamera | Kart tarafından erişilebilir olmalı. |
 | `t3-gem-o1-edgeai` paketi| Ayrıca kurulur, kart imajıyla gelmez |
@@ -263,7 +263,8 @@ git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
 
 Uygulama root olarak çalıştığı için Python paketleri de sistem geneline
 kurulur. Ubuntu 24.04 bunu varsayılan olarak engeller (PEP 668), bu yüzden
-`--break-system-packages` bayrağı gerekir. Norfair, ihtiyaç duyduğu Pillow ve
+`--break-system-packages` bayrağı gerekir. Ubuntu 22.04'teki pip bu bayrağı
+tanımaz; orada aşağıdaki komutlardan bayrağı çıkarın. Norfair, ihtiyaç duyduğu Pillow ve
 SciPy paketlerini kendisi çeker.
 
 ```bash
