@@ -2,16 +2,16 @@
     <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png" width="40%" />
         <source media="(prefers-color-scheme: light)" srcset="docs/logo-light.png" width="40%" />
-        <img alt="T3 Vakfı" src="docs/logo-light.png" width="40%" />
+        <img alt="T3 Gemstone" src="docs/logo-light.png" width="40%" />
     </picture>
 </p>
 
 # T3 Gemstone O1 Object Tracker
 
-T3 Gemstone O1 üzerinde donanım hızlandırmalı nesne tespiti, kalıcı kimlikli
-takip ve konum çıktısı.
+T3 Gemstone O1 üzerinde donanım hızlandırmalı yüz tespiti, kalıcı kimlikli
+takip ve kamerayı pan/tilt servolarla hedefe çeviren kontrol döngüsü.
 
- [![T3 Vakfı](./docs/t3-foundation.svg)](https://www.t3vakfi.org/tr) [![Dokümantasyon](https://img.shields.io/badge/Dokümantasyon-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/tr/introduction) [![Kart](https://img.shields.io/badge/Kart-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/tr/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.10_·_3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Tespit](https://img.shields.io/badge/Tespit-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performans](https://img.shields.io/badge/Performans-29_FPS_·_20_ms-2b8a3e?style=flat)](#performans) [![Takip](https://img.shields.io/badge/Takip-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![Lisans](https://img.shields.io/badge/Lisans-NOTICE_dosyasına_bakın-868e96?style=flat)](NOTICE)
+ [![T3 Vakfı](./docs/t3-foundation.svg)](https://www.t3vakfi.org/tr) [![Dokümantasyon](https://img.shields.io/badge/Dokümantasyon-gray?style=flat&logo=Mintlify)](https://docs.t3gemstone.org/tr/introduction) [![Kart](https://img.shields.io/badge/Kart-T3_Gemstone_O1-0b7285?style=flat)](https://docs.t3gemstone.org/tr/boards/o1) [![SoC](https://img.shields.io/badge/SoC-TI_AM67A_·_J722S-d9480f?style=flat&logo=texasinstruments&logoColor=white)](https://www.ti.com/product/AM67A) [![Processor SDK](https://img.shields.io/badge/Processor_SDK-11__00__00-5f3dc4?style=flat)](https://www.ti.com/tool/PROCESSOR-SDK-AM67A) [![Python](https://img.shields.io/badge/Python-3.10_·_3.12-3776ab?style=flat&logo=python&logoColor=white)](https://www.python.org/) [![Tespit](https://img.shields.io/badge/Tespit-C7x_MMA_·_TIDL-2b8a3e?style=flat)](https://software-dl.ti.com/jacinto7/esd/processor-sdk-rtos-jacinto7/latest/exports/docs/c7x-mma-tidl/ti_dl/docs/user_guide_html/index.html) [![Performans](https://img.shields.io/badge/Performans-10_FPS_·_tek_C7x-2b8a3e?style=flat)](#performans) [![Takip](https://img.shields.io/badge/Takip-Norfair_2.3-1864ab?style=flat)](https://github.com/tryolabs/norfair) [![Lisans](https://img.shields.io/badge/Lisans-NOTICE_dosyasına_bakın-868e96?style=flat)](NOTICE)
 
 **Türkçe** · [English](README_en.md)
 
@@ -50,18 +50,21 @@ flowchart LR
     ISP["tiovxisp<br/><i>VPAC / ISP</i>"]:::hw
     MS["tiovxmultiscaler"]:::hw
     DRAW["Çizim karesi<br/>1280×720 RGB"]:::buf
-    TIDL["ssdLite-MobDet-DSP<br/><b>TIDL / C7x-MMA</b>"]:::accel
+    TIDL["YOLOX-s-lite yüz<br/><b>TIDL / C7x-MMA</b>"]:::accel
     NF["Norfair takip<br/><i>A53</i>"]:::cpu
     COORD["dx · dy · id · age"]:::out
+    SERVO["Pan/tilt servo<br/><i>EPWM1</i>"]:::out
+    VIEW["HDMI · DSI panel<br/>tarayıcı :8080"]:::out
     ENC["v4l2h264enc<br/><i>Wave5 donanım</i>"]:::hw
     NET["RTP / UDP → izleyici"]:::out
 
     CAM --> ISP --> MS
     MS -->|1280×720| DRAW
-    MS -->|320×320| TIDL
+    MS -->|640×640| TIDL
     TIDL --> NF
     DRAW --> NF
-    NF --> COORD
+    NF --> COORD --> SERVO
+    NF --> VIEW
     NF --> ENC --> NET
 
     classDef hw fill:#0b7285,stroke:#0b7285,color:#fff
@@ -71,14 +74,18 @@ flowchart LR
     classDef out fill:#d9480f,stroke:#d9480f,color:#fff
 ```
 
-Kameradan gelen her kare C7x hızlandırıcısında nesne tespitinden geçer. Tespit
-edilen kutular kareler arasında eşleştirilir ve her nesne kalıcı bir kimlik
-alır. Uygulama bu nesnelerin kare merkezine göre normalize sapmasını `dx` ve
-`dy` olarak hem ekrana çizer, hem terminale basar, hem de koddan okunabilir
-biçimde sunar.
+Kameradan gelen her kare C7x hızlandırıcısında yüz tespitinden geçer. Tespit
+edilen kutular kareler arasında eşleştirilir ve her yüz kalıcı bir kimlik
+alır. Uygulama kilitlendiği hedefin kare merkezine göre normalize sapmasını
+`dx` ve `dy` olarak hesaplar. Hedef merkezdeyken değer `0.0`, sağ kenardayken
+`+1.0`, sol kenardayken `-1.0` olur.
 
-Bu koordinat çıktısı bir pan/tilt servo döngüsünün hata sinyalidir. Hedef
-merkezdeyken değer `0.0`, sağ kenardayken `+1.0`, sol kenardayken `-1.0` olur.
+Bu sapma pan/tilt servo döngüsünün hata sinyalidir. Uygulama servoları kendisi
+sürer ve hedefi kadrajın ortasında tutar. Hedef kaybolursa kısa bir beklemeden
+sonra yatay eksende arama taraması yapar.
+
+İşaretlenmiş görüntü aynı anda üç yere gider: karta bağlı HDMI ekran ve DSI
+panel, tarayıcı (`http://<kart>:8080/`) ve ağ üzerinden H.264 RTP yayını.
 
 > Bu depo Texas Instruments firmasının
 > [`edgeai-gst-apps`](https://github.com/TexasInstruments/edgeai-gst-apps)
@@ -94,9 +101,13 @@ merkezdeyken değer `0.0`, sağ kenardayken `+1.0`, sol kenardayken `-1.0` olur.
 |---|---|
 | **Kalıcı kimlik** | Norfair kütüphanesi kutuları IoU ve Kalman süzgeciyle eşleştirir. Nesne kadrajda kaldığı sürece kimliği değişmez. |
 | **Hedef kilidi** | Uygulama tek hedefe kilitlenir. Kimlik değişse bile kilit kopmaz, kontrolcü hedefini kaybetmez. |
-| **Takip nesnesi seçimi** | COCO veri kümesindeki 80 sınıftan herhangi biri seçilebilir: `person`, `car`, `dog`, `bottle`. Seçim sabit indeksle değil adla yapılır. |
+| **Yüz takibi** | Varsayılan model WIDER FACE ile eğitilmiş YOLOX-s-lite'tır ve tek sınıf (`face`) tanır. COCO modeline dönülürse 80 sınıftan herhangi biri (`person`, `car`, `dog`...) adıyla seçilebilir. |
+| **Pan/tilt servo** | Donanım PWM'i (EPWM1) ile titreşimsiz sürüş. Ölü bölge, hız ileri beslemesi ve kare hızından bağımsız adım. Hedef kaybolunca dur-kalk arama taraması |
+| **Yerel ekran** | HDMI ve DSI panel KMS üzerinden her biri kendi çözünürlüğünde çalışır. HDMI'da sağ üstte FPS ile A53 ve C7x yükü gösterilir. |
+| **Tarayıcı arayüzü** | `http://<kart>:8080/` adresinde canlı görüntü ve uzaktan kontrol: manuel yön, otomatik/manuel mod, servo durdurma, görüntü stili. Ek yazılım gerekmez. |
+| **Dokunmatik panel** | Panelde bir yüze dokunmak ona kilitler. Yön tuşları, mod ve görüntü stili düğmeleri ekranda çizilir. |
 | **Konum çıktısı** | Çözünürlükten bağımsız `dx` ve `dy` değerleri, ayrıca `bbox`, `cx`, `cy`, `age` alanları |
-| **Donanım hızlandırma** | Tespit C7x üzerinde, görüntü işleme ve ölçekleme VPAC üzerinde, H.264 kodlama Wave5 üzerinde çalışır. A53 çekirdeği yalnızca defter tutar. |
+| **Donanım hızlandırma** | Tespit C7x üzerinde, görüntü işleme ve ölçekleme VPAC üzerinde, H.264 kodlama Wave5 üzerinde çalışır. A53 çekirdekleri takip, çizim ve servo döngüsünü yürütür. |
 | **Düşük gecikme yayını** | Ham RTP yayını, jitter tamponu kapalı. MPEG-TS konteyneri ve oynatıcı tamponu devre dışı |
 | **Ekranda durum rozeti** | Hedef aranıyor mu, kilitli mi, hangi kimliğe kilitli. Tek bakışta görülür |
 
@@ -138,8 +149,8 @@ bağlantısı gerekmez.
 | Parça | Kart üzerindeki yeri | Not |
 |---|---|---|
 | IMX219 kamera | **CSI0** konnektörü | Şerit kablonun temas yüzü konnektörün kontaklarına bakmalı. Kart açıkken takıp çıkarmayın. |
-| DSI panel (RPi 7") | **DSI** konnektörü | Dokunmatik ve arka ışık denetleyicisi I2C 3, adres `0x45` |
-| HDMI ekran (isteğe bağlı) | **HDMI** çıkışı | Panelle aynı anda kendi çözünürlüğünde çalışır, sonradan takılabilir |
+| DSI panel (isteğe bağlı) | **DSI** konnektörü | RPi uyumlu 800 × 480 panel. Dokunmatik ve arka ışık denetleyicisi I2C 3, adres `0x45` |
+| HDMI ekran (isteğe bağlı) | **HDMI** çıkışı | Panelle aynı anda, kendi çözünürlüğünde çalışır |
 | Pan servosu (yatay) | **Pin 31**, GPIO6 | EPWM1 kanal 0 (`23010000.pwm`) |
 | Tilt servosu (dikey) | **Pin 33**, GPIO13 | EPWM1 kanal 1 (`23010000.pwm`) |
 | Servo beslemesi | **Pin 2 / 4** (5V), **pin 6** (GND) ya da harici 5V | Ayrıntılar aşağıda |
@@ -183,17 +194,21 @@ bağlı değilken takibi denemek için `servo_backend: none` kullanın.
 
 ### Overlay'ler
 
-Kamera, hızlandırıcı, servo PWM'i ve panel için `/boot/uEnv.txt` dosyasındaki
-`overlays=` satırı şöyle olmalıdır:
+Kamera, hızlandırıcı ve servo PWM'i için `/boot/uEnv.txt` dosyasındaki
+`overlays=` satırında şu üç öğe bulunmalıdır. `install.sh` eksik olanları
+kendisi ekler.
 
 ```text
-overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo k3-am67a-t3-gem-o1-pwm-epwm1-gpio6-gpio13.dtbo k3-am67a-t3-gem-o1-dsi-rpi-7inch-panel.dtbo
+overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo k3-am67a-t3-gem-o1-pwm-epwm1-gpio6-gpio13.dtbo
 ```
+
+DSI panel bağlıysa satırın sonuna `k3-am67a-t3-gem-o1-dsi-rpi-7inch-panel.dtbo`
+de eklenir (`./install.sh --panel`).
 
 > [!IMPORTANT]
 > Panel overlay'i ekliyken panel bağlı değilse görüntü sürücüsü (tidss) hiç
-> açılmaz ve HDMI de çalışmaz. Yalnızca HDMI kullanacaksanız
-> `k3-am67a-t3-gem-o1-dsi-rpi-7inch-panel.dtbo` öğesini satırdan çıkarın.
+> açılmaz ve HDMI de çalışmaz. Yalnızca HDMI kullanacaksanız panel overlay'ini
+> eklemeyin.
 
 ---
 
@@ -212,7 +227,8 @@ overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo
 | T3 Gemstone O1 | Başka TI kartlarında da çalışabilir, yalnızca bu kartta doğrulandı. |
 | Ubuntu 22.04 ya da 24.04 imajı | `t3-gem-o1-edgeai` paketi ikisi için de yayımlanır (Python 3.10 / 3.12). |
 | İnternet bağlantısı | Kurulum `apt` ve `pip` kullanır. Kartı Wi-Fi ya da Ethernet ile bağlayın. |
-| Kamera | Kart tarafından erişilebilir olmalı. |
+| IMX219 kamera | CSI0 konnektörüne takılı olmalı. |
+| Pan/tilt servo (isteğe bağlı) | İki adet SG90/MG90S benzeri servo. Yoksa `servo_backend: none` |
 | `t3-gem-o1-edgeai` paketi| Ayrıca kurulur, kart imajıyla gelmez |
 | Norfair kütüphanesi | 2. adımda kurulur |
 
@@ -280,18 +296,18 @@ yoksa sistemdekine düşer.
 sudo pip3 install --break-system-packages --no-deps --target /opt/tracker-pylibs opencv-contrib-python-headless==4.10.0.84
 ```
 
-### 3. C7x Overlay'ini Etkinleştirin
+### 3. Overlay'leri Etkinleştirin
 
-Hızlandırıcılar bir device tree overlay ile açılır. `/boot/uEnv.txt` dosyasındaki
-`overlays=` satırının sonuna, boşluk bırakarak
-`k3-am67a-t3-gem-o1-edgeai-apps.dtbo` ekleyin.
+Kamera, hızlandırıcılar ve servo PWM'i device tree overlay'leriyle açılır.
+`/boot/uEnv.txt` dosyasındaki `overlays=` satırına, boşlukla ayırarak
+[Overlay'ler](#overlayler) bölümündeki öğeleri ekleyin.
 
 ```bash
 sudo nano /boot/uEnv.txt
 ```
 
 ```text
-overlays=<diğer overlay'ler...> k3-am67a-t3-gem-o1-edgeai-apps.dtbo
+overlays=<diğer overlay'ler...> k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo k3-am67a-t3-gem-o1-pwm-epwm1-gpio6-gpio13.dtbo
 ```
 
 ```bash
@@ -332,8 +348,9 @@ terminali ncurses performans tablosuna ayırır ve düz çıktıyı bastırır. 
 ölçmek için uygulamayı `-n` bayrağı olmadan çalıştırın.
 
 Elinizde kamera yoksa `tracking-video.yaml` aynı takipçiyi bir video dosyası
-üzerinde çalıştırır ve yayın yerine işaretlenmiş bir kopya yazar. `source`
-satırını kendi klibinize çevirin, girdiyi 1920 × 1080 tutun.
+üzerinde çalıştırır ve yayın yerine işaretlenmiş bir kopya yazar. Bu dosyada
+servolar kapalıdır (`servo_backend: none`). `source` satırını kendi klibinize
+çevirin, girdiyi 1920 × 1080 tutun.
 
 ```bash
 ./app_edgeai.py ../configs/tracking-video.yaml
@@ -352,7 +369,47 @@ satırını kendi klibinize çevirin, girdiyi 1920 × 1080 tutun.
 > bırakır. Sonraki açılış `MEM: Init` satırında takılır ve tek çözüm kartı
 > yeniden başlatmaktır.
 
-### 6. Yayını İzleyin
+### 6. Görüntüyü İzleyin
+
+**HDMI ekran.** Karta HDMI ekran takılıysa işaretlenmiş görüntü doğrudan
+ekrana çıkar. Sağ üstteki kutu FPS'i, her A53 çekirdeğinin ve C7x DSP'lerinin
+yükünü gösterir. Ekranı kartı açmadan önce takın: uygulama başlarken hiçbir
+ekran bağlı değilse yerel görüntü kapanır. Bu durumda ekranı takıp
+`sudo systemctl restart object-tracker` komutunu çalıştırın.
+
+**Tarayıcı.** Kartla aynı ağdaki bir bilgisayardan şu adresi açın:
+
+| Bağlantı | Adres |
+|---|---|
+| USB kablosu | `http://192.168.7.2:8080/` |
+| Wi-Fi ya da Ethernet | `http://<kartın adresi>:8080/` |
+
+Sayfa canlı görüntünün yanında kontrol düğmelerini de içerir. Yön tuşuna
+basmak uygulamayı **MANUEL** moda alır. Bu modda tespit sürer ama servolar
+hedefi izlemez ve arama yapılmaz. Otomatik takibe dönmek için **OTO**
+düğmesine basın. Aynı işlemler bir HTTP API ile de yapılabilir:
+
+| İstek | Ne yapar |
+|---|---|
+| `GET /api/state` | Durum, kilitli kimlik, FPS, servo açıları, mod (JSON) |
+| `POST /api/mode {"manual": false}` | Otomatik takibe döner |
+| `POST /api/servo {"on": false}` | Servo darbelerini keser, `true` geri açar |
+| `POST /api/move {"right": -1..1, "up": -1..1}` | Manuel yön, basılı tutuldukça tekrar gönderilir |
+| `POST /api/tap {"x": 0..1, "y": 0..1}` | Görüntüde o noktadaki yüze kilitler ya da kilidi bırakır |
+| `POST /api/effect {"effect": "aim"}` | Görüntü stili: `plain`, `aim`, `night`, `thermal` |
+
+```bash
+curl -X POST -d '{"manual": false}' http://192.168.7.2:8080/api/mode
+```
+
+> [!WARNING]
+> Arayüzde kimlik doğrulama yoktur. Porta erişebilen herkes servoları
+> yönetebilir. Kartı yalnızca güvendiğiniz ağlara bağlayın ya da
+> `web_view_port: 0` ile arayüzü kapatın.
+
+**RTP yayını.** `configs/tracking.yaml` içindeki `outputs.output0.host`
+satırını yayını izleyecek bilgisayarın adresine çevirin, sonra o bilgisayarda
+şu komutu çalıştırın. VLC bu ham RTP yayınını SDP dosyası olmadan açamaz.
 
 ```bash
 gst-launch-1.0 udpsrc port=5000 \
@@ -402,13 +459,24 @@ seçersiniz.
 ```yaml
 models:
     model0:
+        model_path: /opt/model_zoo/ONR-OD-8420-yolox-s-lite-mmdet-widerface-640x640
         track_mode: lock        # Kilitlenme ya da çoklu takip modu
-        track_classes: [person] # Takip edilecek nesne
+        track_classes: [face]   # Takip edilecek nesne
         enable_tracking: True
 ```
 
+Yüz modeli tek sınıf tanır: `face`. Bütün bir kişiyi ya da başka nesneleri
+takip etmek için COCO modeline dönün:
+
+```yaml
+        model_path: /opt/model_zoo/TFL-OD-2020-ssdLite-mobDet-DSP-coco-320x320
+        track_classes: [person]
+        viz_threshold: 0.6
+        servo_aim_y: 0.15       # kutunun üst kısmına, kafaya nişan al
+```
+
 <details>
-<summary><b>Takip edilebilecek sınıflar</b></summary>
+<summary><b>COCO modeliyle takip edilebilecek sınıflar</b></summary>
 
 COCO veri kümesindeki 80 sınıfın tamamı kullanılabilir.
 
@@ -446,15 +514,42 @@ ve mevcut isimlerden örnek gösterilir.
 
 | Anahtar | Varsayılan | Ne yapar |
 |---|---|---|
-| `viz_threshold` | `0.6` | Tespit güven eşiğidir. Düşürmek daha çok nesne yakalar, yanlış pozitifi arttırır |
-| `hit_counter_max` | `30` | Bir kimliğin, eşleşen tespit olmadan kaç kare yaşayacağını belirler. 30 FPS hızda 30 kare bir saniyeye karşılık gelir |
+| `viz_threshold` | `0.5` | Tespit güven eşiğidir. Düşürmek daha çok nesne yakalar, yanlış pozitifi arttırır. COCO kişi modelinde `0.6` |
+| `hit_counter_max` | `30` | Bir kimliğin, eşleşen tespit olmadan kaç kare yaşayacağını belirler. 10 FPS'te 30 kare yaklaşık üç saniyedir |
 | `initialization_delay` | `4` | Bir nesnenin gerçek sayılması için gereken kare sayısıdır. Yanlış pozitif filtresi olarak çalışır |
 | `lock_policy` | `closest_to_center` | Kilit yokken hangi adayın seçileceğini belirler: `closest_to_center`, `largest` veya `first` |
+| `match_distance` | `diou` | Tespit ile iz eşleştirmesi. `diou`, kendi genişliğinden fazla kayan bir yüzü de aynı kimlikle tutar. Eski davranış `iou` |
+| `infer_cores` | `1` | Çıkarımın kaç C7x çekirdeğinde çalışacağı. Aşağıdaki [Performans](#performans) bölümüne bakın |
+| `rotate_180` | `True` | Kamera ters takılıysa görüntüyü yazılımla 180° çevirir (girdi ayarı) |
+| `web_view_port` | `8080` | Tarayıcı arayüzünün portu, `0` kapatır |
+| `display_fb` | `/dev/dri/card0` | Yerel ekran çıkışı. `""` kapatır |
+| `hud_style` | `aim` | Açılıştaki görüntü stili: `plain`, `aim`, `night`, `thermal` |
 
 `hit_counter_max` değeri başlangıçta `5` idi ve yaklaşık 0.17 saniyeye karşılık
 geliyordu. Bu sürede sabit duran bir kişi bile dakikada birkaç kez kimlik
 değiştiriyordu. Kimliğe kilitlenen her tüketici bu yeniden adlandırmalardan
 etkilenir. Bir saniyelik tolerans sorunu ortadan kaldırdı.
+
+</details>
+
+<details>
+<summary><b>Servo ayarları</b></summary>
+
+| Anahtar | Varsayılan | Ne yapar |
+|---|---|---|
+| `servo_backend` | `hwpwm` | `hwpwm` donanım PWM'i, `lgpio` yazılım PWM'i, `none` servoları kapatır |
+| `servo_pan_invert`, `servo_tilt_invert` | `False`, `True` | Bir eksen hedeften kaçıyorsa o eksenin işaretini çevirin |
+| `servo_aim_y` | `0.5` | Kutunun içinde nişan alınan nokta, üstten oran. Yüz için `0.5`, kişi için `0.15` |
+| `servo_gain` | `0.20` | Kare başına düzeltilen hata oranı. Yüksek değer hızlıdır ama salınım yapar |
+| `servo_max_step` | `2.5` | Kare başına en büyük hareket, derece |
+| `servo_deadzone` | `0.03` | Merkezde sayılan hata. `servo_deadzone_exit` (`0.05`) titremeyi önleyen histerezistir |
+| `servo_lead` | `0.10` | Hız ileri beslemesi, saniye. Görüntünün gecikmesini telafi eder, `0` kapatır |
+| `servo_search` | `True` | Hedef kaybolunca yatay tarama. Aralık `servo_search_pan`, dikey açı `servo_search_tilt` |
+| `servo_pan_range` | `[-60, 60]` | Pan servosunun gidebileceği aralık. Uç noktalara dayanan servo takılabilir |
+
+`servo_gain` ve `servo_max_step` `servo_ref_fps` (14) kare hızına göre
+verilir. Döngü her adımı kareler arasındaki gerçek süreyle ölçekler, bu yüzden
+FPS değişince ayarları yeniden yapmak gerekmez.
 
 </details>
 
@@ -530,34 +625,63 @@ Karenin sol üst köşesinde uygulamanın o anda ne yaptığı gösterilir.
 
 Hangi modun yapılandırıldığı açılışta bir kez basılır, rozette tekrarlanmaz.
 
+Bu rozet `hud_style: plain` stilindedir. Varsayılan `aim` stilinde rozetin
+yerine kare ortasında Türkçe bir başlık görünür:
+
+| Başlık | Anlamı |
+|---|---|
+| `HEDEF ARANIYOR` (yanıp söner) | Hedef yok, arama sürüyor |
+| `HEDEF KILITLI` ve `ID 3  %87` | Hedefe kilitli, kimlik ve tespit güveni |
+| `MANUEL KONTROL` | Manuel mod, servolar hedefi izlemiyor |
+
+Alt ortadaki `PAN` ve `TILT` göstergesi servoların açısını derece olarak verir.
+
 ---
 
 ## Performans
 
-Ölçümler 1920 × 1080 girdi, 1280 × 720 çıkış, donanım H.264 kodlama ve
-`track_mode: lock` ile alınmıştır.
+Ölçümler canlı IMX219 kamera, 1920 × 1080 girdi, 1280 × 720 çıkış, donanım
+H.264 kodlama, `track_mode: lock` ve yüz modeliyle alınmıştır.
+
+| Yapılandırma | FPS |
+|---|---|
+| `infer_cores: 1`, `rotate_180: True` (varsayılan, servolar takılı) | **10,7** |
+| `infer_cores: 2`, `rotate_180: True` | 16,5 |
+
+Yüz modeli 640 × 640 girdi kullanır ve tek C7x'te kare başına yaklaşık 54 ms
+çıkarım yapar. Bu yüzden önceki 320 × 320 COCO modelinden belirgin şekilde
+yavaştır.
+
+`infer_cores: 2` kareleri iki C7x arasında sırayla dağıtır. Daha çok kare
+işlenir, ama iki çekirdek DDR bant genişliğini paylaştığı için her çıkarım
+uzar ve her güncelleme biraz daha eski bir görüntüden gelir. Düzenekte bu ek
+gecikme servoları kararsızlaştırdığı için varsayılan değer `1`'dir. İki
+çekirdekle `servo_gain: 0.15`, `servo_max_step: 1.9` ve
+`servo_motion_delay: 3` kullanın.
+
+`rotate_180` görüntüyü A53'te çevirir. Bu işlem NumPy ile kare başına 52 ms
+sürüyor ve kare hızını yarıya indiriyordu (6,9 FPS). `cv2.flip` ile 8,8 ms'ye
+indi. Kamerayı düz monte edip `rotate_180: False` kullanmak bu maliyeti de
+kaldırır.
+
+<details>
+<summary><b>COCO kişi modeliyle önceki ölçümler</b></summary>
 
 | Girdi | dl-inference | Toplam | FPS |
 |---|---|---|---|
 | Canlı IMX219 kamera | 19.86 ms | 34.33 ms | **29.13** |
 | Video dosyası | 19.09 ms | 45.07 ms | 22.19 |
 
-Tabloda dikkat çeken şey şu: çıkarım süresi iki satırda da aynı. 19.86 ile 19.09
-arasındaki fark ölçüm dalgalanmasından ibaret. Demek ki iki durumu birbirinden
-ayıran şey model değil.
+Çıkarım süresi iki satırda da aynı. Fark toplam sürede ortaya çıkıyor ve sebebi
+Wave5. Dosya okurken Wave5 hem gelen videoyu çözüyor hem çıkan videoyu
+kodluyor. Kamerada ise ham Bayer kareler sensörden doğrudan ISP'ye gidiyor ve
+Wave5 yalnızca kodlama yapıyor. Aradaki 11 milisaniye tam olarak bu.
 
-Fark toplam sürede ortaya çıkıyor ve sebebi Wave5. Dosya okurken Wave5 aynı anda
-iki iş yapmak zorunda: bir yandan gelen videoyu çözüyor, bir yandan çıkan videoyu
-kodluyor. Kamerada ise çözecek bir şey yok. Ham Bayer kareler sensörden doğrudan
-ISP'ye gidiyor ve Wave5 yalnızca kodlama yapıyor. Aradaki 11 milisaniye tam
-olarak bu.
+Takibin kendi payı ölçülemeyecek kadar küçük. Tespit C7x'te çalışıyor. Takip
+A53'te çalışıyor ama piksellerle uğraşmıyor, yalnızca birkaç kutunun
+koordinatı üzerinde IoU ve Kalman hesabı yapıyor.
 
-Kare başına harcanan sürenin büyük bölümü tespite gidiyor. Takibin kendi payı ise
-ölçülemeyecek kadar küçük. Bunun sebebi işin nerede yapıldığı. Tespit C7x
-hızlandırıcısında çalışıyor ve A53 çekirdeğine hiç dokunmuyor. Takip A53'te
-çalışıyor ama piksellerle uğraşmıyor, yalnızca birkaç kutunun koordinatı üzerinde
-IoU ve Kalman hesabı yapıyor. Yani takip eklemek kare hızını neredeyse hiç
-etkilemiyor.
+</details>
 
 <details>
 <summary><b>Neden görsel takip kullanılmıyor</b></summary>
@@ -573,8 +697,8 @@ kare başına süreler şöyledir.
 | KCF | 217 ms | 50 ms | 49 ms |
 | MOSSE | 29 ms | 7.3 ms | 1.9 ms |
 
-Boru hattının kare başına toplam bütçesi yaklaşık 34 ms'dir. CSRT ve KCF tek
-başına bu bütçeyi aşar. CSRT küçültmekle neredeyse hiç ucuzlamaz, çünkü maliyeti
+Boru hattının kare başına toplam bütçesi COCO modeliyle yaklaşık 34 ms'dir.
+CSRT ve KCF tek başına bu bütçeyi aşar. CSRT küçültmekle neredeyse hiç ucuzlamaz, çünkü maliyeti
 taradığı alandan değil öğrendiği süzgeçten gelir.
 
 MOSSE ve periyodik yeniden tespit birlikte denendi, uçtan uca 12.59 FPS ölçüldü.
@@ -600,6 +724,9 @@ etmeniz gerekirse anlamlıdır.
 | Ne panel ne HDMI görüntü veriyor | Panel overlay'i ekli ama panel bağlı değil, `tidss` açılamıyor | Paneli bağlayın ya da panel overlay'ini `overlays=` satırından çıkarın |
 | Servolar titriyor ya da dönmüyor | Harici beslemenin GND'si karta bağlı değil | Servo kaynağının GND'sini kartın GND pinine bağlayın |
 | Kart takip sırasında kendiliğinden yeniden başlıyor | Servolar beslemeyi düşürüyor | Servoları harici 5 V kaynaktan besleyin, kartı en az 5 V / 3 A adaptörle besleyin |
+| Kamera yüzü görüyor ama dönmüyor, ekranda `MANUEL KONTROL` | Yön tuşuna basıldı, uygulama manuel modda | Paneldeki ya da tarayıcıdaki **OTO** düğmesine basın ya da `/api/mode` isteğiyle `{"manual": false}` gönderin |
+| Servolar bir uca gidip orada kalıyor | Eksen yönü ters ya da video girdisinde servolar açık | `servo_pan_invert` / `servo_tilt_invert` değerini çevirin, video için `servo_backend: none` |
+| Görüntü baş aşağı | Kamera düz monte edilmiş ama `rotate_180: True` | `rotate_180: False` yapın |
 | Görüntü yayılmış bloklar halinde bozuluyor | Oynatıcı tamponu fazla düşük, kareler atılıyor | Alıcıda tamponu sıfıra çekmeyin |
 
 ---
@@ -614,6 +741,17 @@ apps_python/
     infer_pipe.py       çıkarım iş parçacığı: yakala, çıkarım yap, son işle
     post_process.py     PostProcessTracking dahil tüm son işleme sınıfları
     path_draw.py        hareket izi çizimi
+    tracking_math.py    eşleştirme ve hedef devralma geometrisi (kamerasız test edilebilir)
+    hud.py              görüntü stilleri: plain, aim, night, thermal
+    kms_view.py         HDMI ve DSI ekrana KMS ile çıkış
+    fb_view.py          eski /dev/fb0 ekran çıkışı
+    panel_ui.py         panel düğmeleri: yön, OTO/MANUEL, servo durdurma
+    touch_input.py      panel dokunmatiği (evdev)
+    controls.py         panel ve tarayıcının ortak kontrol durumu
+    web_view.py         tarayıcı arayüzü (MJPEG) ve HTTP API
+    web_ui.html         tarayıcı sayfası
+    fire.py             ATEŞ düğmesi oyun mantığı
+    perf_stats.py       HDMI'daki FPS ve A53/C7x yük kutusu
     camera_wait.py      kamera yoksa ekranda uyarı, takılınca uygulamayı başlatır
 configs/
     tracking.yaml          canlı kamera girdisi, RTP yayını çıktısı
@@ -622,13 +760,17 @@ configs/
 systemd/
     object-tracker.service       açılışta otomatik başlatma
     getty-tty1-autologin.conf    ekran konsolu için şifresiz giriş
+tools/
+    sim_tracking.py        eşleştirme ayarlarını kayıtlı kutularla dener
+    sim_servo.py           servo döngüsü simülasyonu
+    prof_*.py              profil betikleri
 install.sh                       tek komutla kurulum
 start_tracking.sh                servisin çalıştırdığı başlatma betiği
 docs/
     demo.gif               canlı takip demosu
     hardware.jpg           kart ve kamera fotoğrafı
-    logo-dark.png          proje logosu, koyu tema
-    logo-light.png         proje logosu, açık tema
+    logo-dark.png          T3 Gemstone logosu, koyu tema
+    logo-light.png         T3 Gemstone logosu, açık tema
     t3-foundation.svg      T3 Vakfı rozeti
     terminal_tr.svg        koordinat çıktısı görseli
     coordinates_tr.svg     dx ve dy şeması
