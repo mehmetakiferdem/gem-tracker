@@ -50,6 +50,9 @@ models:
         initialization_delay: 4
         lock_policy: closest_to_center
         enable_tracking: True
+        # A video does not move when the servos turn, so the loop would
+        # only drive them against their end stops. Keep them off here.
+        servo_backend: none
 
 outputs:
     output0:

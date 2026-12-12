@@ -215,6 +215,29 @@ overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo
 | `t3-gem-o1-edgeai` package | Installed separately, not part of the board image |
 | Norfair library | Installed in step 2 |
 
+### One-Command Install
+
+`install.sh` does every step below in one go: the Edge AI package, the Python
+dependencies, the overlays and starting at boot. It asks for your password if
+you are not root. Running it again is safe; it skips what is already there.
+
+```bash
+sudo apt install -y git
+git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
+cd t3-gem-o1-tracker
+./install.sh
+```
+
+| Option | What it does |
+|---|---|
+| `--panel` | Also adds the 7" DSI panel overlay. Leave it out when no panel is connected, or HDMI stops working too. |
+| `--autologin` | The display console (tty1) logs in without a password while the app is off |
+| `--no-opencv` | Skips the separate headless OpenCV and uses the system one |
+| `--no-service` | Does not set up starting at boot |
+
+If overlays were added, the script asks you to reboot at the end. To do the
+steps by hand, continue below.
+
 ### 1. Install the Edge AI Package
 
 The board image does not include it. This package provides the TIDL runtime,
@@ -575,6 +598,7 @@ configs/
 systemd/
     object-tracker.service       start at boot
     getty-tty1-autologin.conf    passwordless console on the screen
+install.sh                       one-command install
 start_tracking.sh                start script the service runs
 docs/
     demo.gif               live tracking demo

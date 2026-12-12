@@ -216,6 +216,30 @@ overlays=k3-am67a-t3-gem-o1-csi0-imx219.dtbo k3-am67a-t3-gem-o1-edgeai-apps.dtbo
 | `t3-gem-o1-edgeai` paketi| Ayrıca kurulur, kart imajıyla gelmez |
 | Norfair kütüphanesi | 2. adımda kurulur |
 
+### Tek Komutla Kurulum
+
+Aşağıdaki adımların hepsini `install.sh` betiği tek seferde yapar: Edge AI
+paketi, Python bağımlılıkları, overlay'ler ve açılışta otomatik başlatma.
+Root değilseniz şifrenizi sorar. Tekrar çalıştırmak güvenlidir, kurulu olanı
+atlar.
+
+```bash
+sudo apt install -y git
+git clone https://github.com/mehmetakiferdem/t3-gem-o1-tracker
+cd t3-gem-o1-tracker
+./install.sh
+```
+
+| Seçenek | Ne yapar |
+|---|---|
+| `--panel` | 7" DSI panel overlay'ini de ekler. Panel bağlı değilken eklemeyin, HDMI de çalışmaz. |
+| `--autologin` | Uygulama kapalıyken ekran konsolu (tty1) şifresiz açılır |
+| `--no-opencv` | Ayrı headless OpenCV'yi kurmaz, sistemdekini kullanır |
+| `--no-service` | Açılışta otomatik başlatmayı kurmaz |
+
+Overlay eklendiyse betik sonunda kartı yeniden başlatmanızı ister. Adımları
+elle yapmak isterseniz aşağıdan devam edin.
+
 ### 1. Edge AI Paketini Kurun
 
 Kart imajı bu paketi içermez. TIDL çalışma zamanı, model deposu ve TIOVX
@@ -597,6 +621,7 @@ configs/
 systemd/
     object-tracker.service       açılışta otomatik başlatma
     getty-tty1-autologin.conf    ekran konsolu için şifresiz giriş
+install.sh                       tek komutla kurulum
 start_tracking.sh                servisin çalıştırdığı başlatma betiği
 docs/
     demo.gif               canlı takip demosu
