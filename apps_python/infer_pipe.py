@@ -258,8 +258,10 @@ class InferPipe:
             raise errors[0]
 
     def _pipeline_serial(self):
+        report = self.sub_flow.report.report_proctime
         while self.stop_thread == False:
             # capture and pre-process
+            t0 = time()
             input_img = self.gst_pipe.pull_tensor(
                 self.gst_pre_inp,
                 self.sub_flow.input.loop,
@@ -270,6 +272,8 @@ class InferPipe:
             )
             if type(input_img) == type(None):
                 break
+            t1 = time()
+            report("pull-tensor", t1 - t0)
             input_img = self._rotate_tensor(input_img)
 
             if self.letterbox:
@@ -282,6 +286,7 @@ class InferPipe:
 
             if self.pre_proc_debug:
                 self.pre_proc_debug.log(str(input_img.flatten()))
+            report("tensor-prep", time() - t1)
 
             # Inference
             start = time()
@@ -293,12 +298,20 @@ class InferPipe:
                 self.infer_debug.log(str(result))
 
             # post-process
+            t2 = time()
             frame = self.gst_pipe.pull_frame(self.gst_sen_inp, self.sub_flow.input.loop)
             if type(frame) == type(None):
                 break
+            t3 = time()
+            report("pull-frame", t3 - t2)
             frame = self._rotate_frame(frame)
+            t4 = time()
+            report("frame-rotate", t4 - t3)
             out_frame = self.post_proc(frame, result)
+            t5 = time()
+            report("post-process", t5 - t4)
             self.gst_pipe.push_frame(out_frame, self.gst_post_out)
+            report("push-frame", time() - t5)
             # Increment frame count
             self.sub_flow.report.report_frame()
 
